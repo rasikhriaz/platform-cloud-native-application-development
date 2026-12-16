@@ -1,5 +1,7 @@
 #Dockerfile
 FROM node:20-alpine
+ARG VERSION=dev
+ENV APP_VERSION=$VERSION
 WORKDIR /app
 COPY index.js .
 COPY index.html .

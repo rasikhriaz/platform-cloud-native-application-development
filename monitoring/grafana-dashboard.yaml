@@ -25,10 +25,10 @@ metadata:
   labels:
     app: grafana
 data:
-  dashboards.yaml: |
+  provider.yaml: |
     apiVersion: 1
     providers:
-      - name: 'platform-demo'
+      - name: 'platform'
         orgId: 1
         folder: 'Platform'
         type: file
@@ -36,7 +36,6 @@ data:
         editable: true
         options:
           path: /var/lib/grafana/dashboards
-          foldersFromFilesStructure: false
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -48,41 +47,71 @@ metadata:
 data:
   platform-demo.json: |
     {
-      "annotations": { "list": [] },
-      "editable": true,
+      "title": "Platform Demo Overview",
+      "uid": "platform-demo",
+      "schemaVersion": 38,
+      "time": {"from": "now-15m", "to": "now"},
+      "refresh": "15s",
       "panels": [
         {
-          "title": "HTTP Requests Total",
-          "type": "timeseries",
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
-          "targets": [{ "expr": "rate(http_requests_total[5m])", "legendFormat": "{{instance}}", "refId": "A" }],
-          "fieldConfig": { "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 10 }, "unit": "reqps" } }
+          "id": 1, "type": "stat", "title": "Deployed Version",
+          "gridPos": {"x": 0, "y": 0, "w": 6, "h": 4},
+          "targets": [{"expr": "app_info", "legendFormat": "{{version}}", "refId": "A"}],
+          "options": {"reduceOptions": {"calcs": ["lastNotNull"], "fields": "/^version$/"}, "textMode": "name", "colorMode": "value"},
+          "fieldConfig": {"defaults": {"color": {"mode": "fixed", "fixedColor": "green"}}}
         },
         {
-          "title": "CPU Usage per Pod",
-          "type": "timeseries",
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-          "targets": [{ "expr": "rate(container_cpu_usage_seconds_total{namespace=\"platform-demo\", container!=\"\", container!=\"POD\"}[5m])", "legendFormat": "{{pod}}", "refId": "A" }],
-          "fieldConfig": { "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 10 }, "unit": "short" } }
+          "id": 2, "type": "stat", "title": "Running Pods",
+          "gridPos": {"x": 6, "y": 0, "w": 6, "h": 4},
+          "targets": [{"expr": "count(kube_pod_info{namespace=\"platform-demo\"})", "refId": "A"}],
+          "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"steps": [{"color": "red", "value": null}, {"color": "green", "value": 2}]}}}
         },
         {
-          "title": "Memory Usage per Pod",
-          "type": "timeseries",
-          "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-          "targets": [{ "expr": "container_memory_usage_bytes{namespace=\"platform-demo\", container!=\"\", container!=\"POD\"}", "legendFormat": "{{pod}}", "refId": "A" }],
-          "fieldConfig": { "defaults": { "custom": { "lineWidth": 2, "fillOpacity": 10 }, "unit": "bytes" } }
+          "id": 3, "type": "stat", "title": "HPA Current Replicas",
+          "gridPos": {"x": 12, "y": 0, "w": 6, "h": 4},
+          "targets": [{"expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"platform-demo\"}", "refId": "A"}]
         },
         {
-          "title": "Running Pods",
-          "type": "stat",
-          "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-          "targets": [{ "expr": "count(kube_pod_info{namespace=\"platform-demo\"})", "legendFormat": "Pods", "refId": "A" }],
-          "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 2 }, { "color": "green", "value": 3 }] } } }
+          "id": 4, "type": "stat", "title": "Pod Restarts (5m)",
+          "gridPos": {"x": 18, "y": 0, "w": 6, "h": 4},
+          "targets": [{"expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=\"platform-demo\"}[5m]))", "refId": "A"}],
+          "fieldConfig": {"defaults": {"color": {"mode": "thresholds"}, "thresholds": {"steps": [{"color": "green", "value": null}, {"color": "red", "value": 1}]}}}
+        },
+        {
+          "id": 5, "type": "timeseries", "title": "HTTP Request Rate (req/s)",
+          "gridPos": {"x": 0, "y": 4, "w": 12, "h": 8},
+          "targets": [{"expr": "rate(http_requests_total[1m])", "legendFormat": "req/s", "refId": "A"}]
+        },
+        {
+          "id": 6, "type": "timeseries", "title": "HTTP Requests Total",
+          "gridPos": {"x": 12, "y": 4, "w": 12, "h": 8},
+          "targets": [{"expr": "http_requests_total", "legendFormat": "total", "refId": "A"}]
+        },
+        {
+          "id": 7, "type": "timeseries", "title": "CPU Usage per Pod",
+          "gridPos": {"x": 0, "y": 12, "w": 12, "h": 8},
+          "targets": [{"expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"platform-demo\",container!=\"\"}[5m])) by (pod)", "legendFormat": "{{pod}}", "refId": "A"}]
+        },
+        {
+          "id": 8, "type": "timeseries", "title": "Memory Usage per Pod",
+          "gridPos": {"x": 12, "y": 12, "w": 12, "h": 8},
+          "targets": [{"expr": "sum(container_memory_usage_bytes{namespace=\"platform-demo\",container!=\"\"}) by (pod)", "legendFormat": "{{pod}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "bytes"}}
+        },
+        {
+          "id": 9, "type": "timeseries", "title": "HPA Replica Trend",
+          "gridPos": {"x": 0, "y": 20, "w": 12, "h": 7},
+          "targets": [
+            {"expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"platform-demo\"}", "legendFormat": "current", "refId": "A"},
+            {"expr": "kube_horizontalpodautoscaler_spec_min_replicas{namespace=\"platform-demo\"}", "legendFormat": "min", "refId": "B"},
+            {"expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"platform-demo\"}", "legendFormat": "max", "refId": "C"}
+          ]
+        },
+        {
+          "id": 10, "type": "timeseries", "title": "Ingress p95 Latency (s)",
+          "gridPos": {"x": 12, "y": 20, "w": 12, "h": 7},
+          "targets": [{"expr": "histogram_quantile(0.95, sum(rate(nginx_ingress_controller_request_duration_seconds_bucket[5m])) by (le, host))", "legendFormat": "{{host}}", "refId": "A"}],
+          "fieldConfig": {"defaults": {"unit": "s"}}
         }
-      ],
-      "schemaVersion": 39,
-      "tags": ["platform-demo", "kubernetes"],
-      "time": { "from": "now-1h", "to": "now" },
-      "title": "Platform Demo Overview",
-      "uid": "platform-demo-overview"
+      ]
     }

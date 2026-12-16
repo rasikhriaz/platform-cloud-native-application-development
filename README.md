@@ -281,9 +281,15 @@ kubectl apply -f monitoring/prometheus.yml
 # Deploy kube-state-metrics (cluster object metrics for the dashboard)
 kubectl apply -f monitoring/kube-state-metrics.yaml
 
+# Deploy Alertmanager + alert rules
+kubectl apply -f monitoring/alertmanager.yaml
+
 # Deploy Grafana (datasource + dashboard are auto-provisioned)
 kubectl apply -f monitoring/grafana-dashboard.yaml
 kubectl apply -f monitoring/grafana.yaml
+
+# (Optional) Install the platform layer — ingress-nginx, cert-manager,
+# Let's Encrypt and TLS Ingresses. See platform/README.md for details.
 
 # Verify
 kubectl get all -n platform-demo

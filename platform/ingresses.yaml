@@ -1,0 +1,120 @@
+# HTTPS Ingresses for the four user-facing services. cert-manager issues
+# a certificate for each host via the letsencrypt-prod ClusterIssuer.
+# Prometheus has basic auth in front of it (see prom-basic-auth.secret.example.yaml).
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: app
+  namespace: platform-demo
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [app.cloudenvironment.online]
+      secretName: app-tls
+  rules:
+    - host: app.cloudenvironment.online
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: platform-demo, port: {number: 80}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana
+  namespace: platform-demo
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [grafana.cloudenvironment.online]
+      secretName: grafana-tls
+  rules:
+    - host: grafana.cloudenvironment.online
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: grafana, port: {number: 3000}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: prometheus
+  namespace: platform-demo
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: prom-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Prometheus"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [prometheus.cloudenvironment.online]
+      secretName: prometheus-tls
+  rules:
+    - host: prometheus.cloudenvironment.online
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: prometheus, port: {number: 9090}}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [argocd.cloudenvironment.online]
+      secretName: argocd-tls
+  rules:
+    - host: argocd.cloudenvironment.online
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service: {name: argocd-server, port: {number: 80}}
+---
+# Network policies that allow cert-manager HTTP-01 solver pods and
+# ingress-nginx to reach backends inside platform-demo. Required because
+# the base policies deny-by-default on labels.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-acme-solver
+  namespace: platform-demo
+spec:
+  podSelector:
+    matchLabels:
+      acme.cert-manager.io/http01-solver: "true"
+  policyTypes: [Ingress]
+  ingress:
+    - {}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-nginx
+  namespace: platform-demo
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
