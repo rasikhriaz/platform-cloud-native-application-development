@@ -5,6 +5,12 @@ metadata:
   namespace: platform-demo
 spec:
   replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  minReadySeconds: 10
   selector:
     matchLabels:
       app: platform-demo
@@ -16,6 +22,7 @@ spec:
       containers:
         - name: platform-demo
           image: rasikh11/cloud-native-app:1bde610
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
           resources:

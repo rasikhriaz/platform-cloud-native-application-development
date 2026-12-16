@@ -278,7 +278,11 @@ kubectl apply -f kubernetes/argocd/application.yml
 kubectl apply -f monitoring/service-account.yml
 kubectl apply -f monitoring/prometheus.yml
 
-# Deploy Grafana
+# Deploy kube-state-metrics (cluster object metrics for the dashboard)
+kubectl apply -f monitoring/kube-state-metrics.yaml
+
+# Deploy Grafana (datasource + dashboard are auto-provisioned)
+kubectl apply -f monitoring/grafana-dashboard.yaml
 kubectl apply -f monitoring/grafana.yaml
 
 # Verify
