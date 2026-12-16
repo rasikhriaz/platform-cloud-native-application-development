@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: platform-demo
-          image: rasikh11/cloud-native-app:c63fc11
+          image: rasikh11/cloud-native-app:e602bdc
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 3000
